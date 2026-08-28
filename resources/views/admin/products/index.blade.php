@@ -25,6 +25,7 @@
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Varian</th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Harga</th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Stok</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-200 bg-white">
@@ -41,7 +42,15 @@
                     <td class="px-6 py-4 text-sm font-medium text-gray-900">{{ $product->name }}</td>
                     <td class="px-6 py-4 text-sm text-gray-500">{{ $product->variant ?? '-' }}</td>
                     <td class="px-6 py-4 text-sm text-gray-900">Rp {{ number_format($product->price, 0, ',', '.') }}</td>
-                    <td class="px-6 py-4 text-sm text-gray-900">{{ $product->stock }}</td>
+                    <td class="px-6 py-4 text-sm text-gray-900">
+                        @if($product->stock == 0)
+                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
+                                Habis
+                            </span>
+                        @else
+                            {{ $product->stock }}
+                        @endif
+                    </td>
                     <td class="px-6 py-4 text-sm flex gap-3">
                         <a href="{{ route('admin.products.edit', $product) }}" class="text-blue-600 hover:underline">Edit</a>
                         <form action="{{ route('admin.products.destroy', $product) }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus produk ini?')">

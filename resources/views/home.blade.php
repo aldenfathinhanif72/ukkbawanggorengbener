@@ -2,7 +2,20 @@
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-    
+    @if(Auth::check() && isset($pendingOrder) && $pendingOrder)
+    <div class="bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded mb-6 flex justify-between items-center">
+        <span>
+            <strong>Pembayaran Belum Selesai!</strong> Anda memiliki pesanan {{ $pendingOrder->order_number }} dengan total Rp {{ number_format($pendingOrder->total, 0, ',', '.') }}.
+        </span>
+        <div class="flex gap-2">
+            <a href="{{ route('payment.show', $pendingOrder) }}" class="bg-purple-700 text-white px-4 py-1.5 rounded text-sm">Bayar Sekarang</a>
+            <form action="{{ route('payment.cancel', $pendingOrder) }}" method="POST">
+                @csrf
+                <button type="submit" class="text-red-600 text-sm hover:underline">Batalkan</button>
+            </form>
+        </div>
+    </div>
+@endif
     <!-- HERO SECTION (Teks Kiri - Gambar Kanan) -->
     <div class="bg-gray-50 rounded-3xl p-6 md:p-10 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
         

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Order; // Tambahkan import ini
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -26,7 +27,18 @@ class LoginController extends Controller
         if (Auth::attempt($request->only('email', 'password'), $request->boolean('remember'))) {
             $request->session()->regenerate();
 
-            // Redirect berdasarkan role (admin atau customer)
+            // CEK APAKAH ADA PESANAN YANG BELUM DIBAYAR (FITUR LANJUTKAN PEMBAYARAN)
+            $pendingOrder = Order::where('user_id', Auth::id())
+                                 ->where('status', 'menunggu_pembayaran')
+                                 ->where('created_at', '>', now()->subMinutes(15)) // Masih dalam batas 15 menit
+                                 ->latest()
+                                 ->first();
+
+            if ($pendingOrder) {
+                return redirect()->route('payment.show', $pendingOrder);
+            }
+
+            // Jika tidak ada pesanan pending, redirect berdasarkan role
             if (Auth::user()->isAdmin()) {
                 return redirect()->route('admin.dashboard');
             }

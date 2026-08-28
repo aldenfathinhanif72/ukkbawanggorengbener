@@ -10,6 +10,12 @@ class Product extends Model
     use HasFactory;
 
     protected $fillable = [
-        'name', 'description', 'price', 'stock', 'sold', 'image', 'variant',
+        'name', 'description', 'price', 'stock', 'sold', 'variant', 'image',
     ];
+
+    // Tambahkan method ini
+    public function isOutOfStock()
+    {
+        return $this->stock <= 0;
+    }
 }

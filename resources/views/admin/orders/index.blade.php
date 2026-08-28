@@ -63,20 +63,20 @@
                                 <option value="diproses" {{ $order->status == 'diproses' ? 'selected' : '' }}>Diproses</option>
                                 <option value="dikirim" {{ $order->status == 'dikirim' ? 'selected' : '' }}>Dikirim</option>
                                 <option value="selesai" {{ $order->status == 'selesai' ? 'selected' : '' }}>Selesai</option>
+                                <option value="dibatalkan" {{ $order->status == 'dibatalkan' ? 'selected' : '' }}>Dibatalkan</option>
                             </select>
                         </form>
                     </td>
 
-                    <!-- TAMBAHAN: Kolom Bukti Pembayaran -->
+                    <!-- Kolom Bukti Pembayaran -->
                     <td class="px-6 py-4 text-sm">
                         @if($order->payment_proof)
-                            <img src="{{ asset('storage/' . $order->payment_proof) }}" class="h-10 w-10 object-cover rounded cursor-pointer" onclick="window.open(this.src)">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                            <a href="{{ asset('storage/' . $order->payment_proof) }}" target="_blank" class="inline-flex items-center gap-2 text-purple-700 hover:underline">
+                                <img src="{{ asset('storage/' . $order->payment_proof) }}" 
+                                     class="h-10 w-10 object-cover rounded border border-gray-200" 
+                                     alt="Bukti Pembayaran">
                                 Lihat Bukti
-                            </a>    
-                            
-                            <!-- Atau jika ingin menampilkan thumbnail gambar kecil, gunakan ini: -->
-                            <!-- <img src="{{ asset('storage/' . $order->payment_proof) }}" class="h-10 w-10 object-cover rounded cursor-pointer" onclick="window.open(this.src)"> -->
+                            </a>
                         @else
                             <span class="text-gray-400 text-xs">Belum ada</span>
                         @endif
@@ -94,7 +94,7 @@
                 @empty
                 <!-- Jika tidak ada data -->
                 <tr>
-                    <!-- Update colspan menjadi 7 karena ada 7 kolom -->
+                    <!-- colspan 7 karena ada 7 kolom -->
                     <td colspan="7" class="px-6 py-8 text-center text-gray-500">
                         Tidak ada data pesanan yang ditemukan.
                     </td>

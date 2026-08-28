@@ -16,8 +16,6 @@
                 <h2 class="text-xl font-bold text-gray-800">{{ $user->name }}</h2>
                 <p class="text-gray-500 text-sm">{{ $user->email }}</p>
                 
-                <!-- BADGE SUDAH DIHAPUS -->
-                
                 <p class="text-xs text-gray-400 mt-3">Bergabung {{ $user->joined_at ? \Carbon\Carbon::parse($user->joined_at)->format('Y') : '2023' }}</p>
                 
                 <div class="mt-6 border-t pt-6">
@@ -63,6 +61,7 @@
                                                 'diproses' => 'bg-blue-100 text-blue-800',
                                                 'dikirim' => 'bg-green-100 text-green-800',
                                                 'selesai' => 'bg-gray-100 text-gray-800',
+                                                'dibatalkan' => 'bg-red-100 text-red-800',
                                                 default => 'bg-gray-100 text-gray-800',
                                             }
                                         @endphp
@@ -70,13 +69,27 @@
                                             {{ ucfirst(str_replace('_', ' ', $order->status)) }}
                                         </span>
                                     </td>
+                                    <!-- Kolom Aksi -->
                                     <td class="px-4 py-3 text-sm">
                                         @if($order->status === 'menunggu_pembayaran')
-                                            <a href="{{ route('payment.show', $order) }}" class="text-purple-700 hover:underline">Bayar</a>
+                                            @if($order->created_at->addMinutes(15)->isFuture())
+                                                <a href="{{ route('payment.show', $order) }}" 
+                                                   class="inline-block bg-purple-700 hover:bg-purple-800 text-white font-medium py-1.5 px-3 rounded-lg text-xs transition">
+                                                    Bayar Sekarang
+                                                </a>
+                                            @else
+                                                <span class="text-xs text-red-500">Pesanan dibatalkan (waktu habis)</span>
+                                            @endif
+                                        @elseif($order->status === 'diproses')
+                                            <span class="text-xs text-gray-500">Sedang diproses</span>
                                         @elseif($order->status === 'dikirim')
-                                            <a href="#" class="text-purple-700 hover:underline">Lacak</a>
+                                            <span class="text-xs text-gray-500">Sedang dikirim</span>
+                                        @elseif($order->status === 'selesai')
+                                            <span class="text-xs text-gray-500">Selesai</span>
+                                        @elseif($order->status === 'dibatalkan')
+                                            <span class="text-xs text-red-500">Dibatalkan</span>
                                         @else
-                                            <a href="#" class="text-gray-400 hover:text-purple-700">Detail</a>
+                                            <span class="text-xs text-gray-500">-</span>
                                         @endif
                                     </td>
                                 </tr>

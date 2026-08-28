@@ -29,6 +29,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
 });
 
 Route::middleware('auth')->group(function () {
+    Route::post('/pembayaran/cancel/{order}', [PaymentController::class, 'cancel'])->name('payment.cancel');
     // Halaman Profil
     Route::get('/profil', [ProfileController::class, 'show'])->name('profile.show');
     

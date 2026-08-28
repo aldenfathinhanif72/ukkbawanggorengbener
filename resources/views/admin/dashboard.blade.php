@@ -1,11 +1,22 @@
 @extends('layouts.app')
 
 @section('content')
+
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     <div class="flex justify-between items-center mb-6">
         <h1 class="text-2xl font-bold text-gray-800">Ringkasan Hari Ini</h1>
         <span class="text-sm text-gray-500">{{ now()->format('d F Y') }}</span>
     </div>
+
+    <!-- Alert Stok Habis (TARUH DI SINI) -->
+    @if(isset($outOfStockCount) && $outOfStockCount > 0)
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 flex justify-between items-center">
+            <span>
+                <strong>Peringatan:</strong> Ada {{ $outOfStockCount }} produk yang stoknya habis.
+            </span>
+            <a href="{{ route('admin.products.index') }}" class="underline font-semibold">Kelola Produk</a>
+        </div>
+    @endif
 
     <!-- Kartu Statistik -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">

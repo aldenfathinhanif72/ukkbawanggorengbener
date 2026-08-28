@@ -13,6 +13,7 @@ use Illuminate\Support\Str;
 
 class CartController extends Controller
 {
+    
     // 1. Menampilkan halaman keranjang (hanya untuk user login)
     public function index()
     {
@@ -33,22 +34,37 @@ class CartController extends Controller
     public function add(Request $request, $id)
     {
         $product = Product::findOrFail($id);
-        $quantity = $request->quantity ?? 1;
 
-        $cartItem = Cart::where('user_id', Auth::id())->where('product_id', $id)->first();
+    // Cek stok
+    if ($product->isOutOfStock()) {
+        return redirect()->back()->with('error', 'Maaf, produk "' . $product->name . '" sedang habis.');
+    }
 
-        if ($cartItem) {
-            $cartItem->quantity += $quantity;
-            $cartItem->save();
-        } else {
-            Cart::create([
-                'user_id' => Auth::id(),
-                'product_id' => $id,
-                'quantity' => $quantity,
-            ]);
+    // Cek apakah stok mencukupi jika sudah ada di keranjang
+    $existingCart = Cart::where('user_id', Auth::id())
+                        ->where('product_id', $id)
+                        ->first();
+    $quantity = $request->quantity ?? 1;
+
+    if ($existingCart) {
+        $totalRequested = $existingCart->quantity + $quantity;
+        if ($totalRequested > $product->stock) {
+            return redirect()->back()->with('error', 'Stok tidak mencukupi. Sisa stok: ' . $product->stock);
         }
+        $existingCart->quantity = $totalRequested;
+        $existingCart->save();
+    } else {
+        if ($quantity > $product->stock) {
+            return redirect()->back()->with('error', 'Stok tidak mencukupi. Sisa stok: ' . $product->stock);
+        }
+        Cart::create([
+            'user_id' => Auth::id(),
+            'product_id' => $id,
+            'quantity' => $quantity,
+        ]);
+    }
 
-        return redirect()->route('cart.index')->with('success', 'Produk berhasil ditambahkan ke keranjang!');
+    return redirect()->route('cart.index')->with('success', 'Produk berhasil ditambahkan ke keranjang!');
     }
 
     // 3. Mengupdate jumlah barang (Logika + dan -)
@@ -150,7 +166,10 @@ class CartController extends Controller
                 $user->update(['phone' => $request->phone]);
             }
 
-            return redirect()->route('payment.show', $order);
+        return redirect()->route('payment.show', $order);
+            if ($product->stock < $item->quantity) {
+                throw new \Exception("Stok produk {$product->name} tidak mencukupi.");
+            }
         });
     }
 }

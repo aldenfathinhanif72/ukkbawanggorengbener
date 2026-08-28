@@ -5,68 +5,131 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage; // Tambahkan ini
+use Illuminate\Support\Facades\Storage;
 
 class PaymentController extends Controller
 {
+    // Membatalkan pesanan yang sudah melewati batas waktu (dipanggil oleh scheduler/cron)
+    public function cancelExpiredOrders()
+    {
+        $expiredOrders = Order::where('status', 'menunggu_pembayaran')
+                              ->where('created_at', '<=', now()->subMinutes(15))
+                              ->get();
+
+        foreach ($expiredOrders as $order) {
+            $order->update(['status' => 'dibatalkan']);
+        }
+
+        return response()->json(['message' => count($expiredOrders) . ' pesanan dibatalkan']);
+    }
+
     // Menampilkan halaman pembayaran
     public function show(Order $order)
     {
-        // 1. Pastikan hanya pemilik order yang bisa membayar
+        // Pastikan hanya pemilik order yang bisa membayar
         if (Auth::id() !== $order->user_id) {
             abort(403, 'Anda tidak memiliki akses ke pesanan ini.');
         }
 
-        // 2. Pastikan statusnya masih 'menunggu_pembayaran'
+        // Pastikan statusnya masih menunggu pembayaran
         if ($order->status !== 'menunggu_pembayaran') {
-            return redirect()->route('profile.show')->with('info', 'Pesanan ini sudah diproses atau selesai.');
+            return redirect()->route('profile.show')
+                             ->with('info', 'Pesanan ini sudah diproses, dibatalkan, atau selesai.');
         }
 
-        return view('payment', compact('order'));
+        // Cek apakah sudah melewati deadline (15 menit)
+        if ($order->created_at->addMinutes(15)->isPast()) {
+            $order->update(['status' => 'dibatalkan']);
+            return redirect()->route('profile.show')
+                             ->with('error', 'Pesanan dibatalkan karena waktu pembayaran habis.');
+        }
+
+        // Hitung sisa waktu
+        $deadline = $order->created_at->addMinutes(15);
+        $remainingSeconds = max(0, (int) now()->diffInSeconds($deadline, false));
+
+        return view('payment', compact('order', 'deadline', 'remainingSeconds'));
     }
 
-    // Memproses tombol "Saya Sudah Bayar" (Simulasi konfirmasi)
+    // Memproses tombol "Saya Sudah Bayar"
     public function confirm(Order $order)
     {
-        // Validasi akses
+        // Pastikan hanya pemilik order yang bisa konfirmasi
         if (Auth::id() !== $order->user_id) {
             abort(403);
         }
 
-        // Update status pesanan menjadi 'diproses' (atau 'selesai' jika langsung selesai)
-        $order->update([
-            'status' => 'diproses' // Bisa diubah menjadi 'selesai' jika mau langsung
-        ]);
+        // Pastikan statusnya masih menunggu pembayaran
+        if ($order->status !== 'menunggu_pembayaran') {
+            return redirect()->route('profile.show')
+                             ->with('error', 'Pesanan ini tidak dapat dikonfirmasi.');
+        }
 
-        return redirect()->route('profile.show')->with('success', 'Pembayaran berhasil dikonfirmasi! Pesanan sedang diproses.');
+        // Cek apakah sudah melewati deadline (15 menit)
+        if ($order->created_at->addMinutes(15)->isPast()) {
+            $order->update(['status' => 'dibatalkan']);
+            return redirect()->route('profile.show')
+                             ->with('error', 'Pesanan dibatalkan karena waktu pembayaran habis.');
+        }
+
+        // Cek apakah bukti pembayaran sudah diupload
+        if (!$order->payment_proof) {
+            return redirect()->route('payment.show', $order)
+                             ->with('error', 'Anda belum mengupload bukti pembayaran.');
+        }
+
+        // Update status pesanan menjadi 'diproses'
+        $order->update(['status' => 'diproses']);
+
+        return redirect()->route('profile.show')
+                         ->with('success', 'Pembayaran berhasil dikonfirmasi! Pesanan sedang diproses.');
     }
 
-    // ======================================================
-    // TAMBAHAN: UPLOAD BUKTI PEMBAYARAN
-    // ======================================================
+    // Upload bukti pembayaran
     public function uploadProof(Request $request, Order $order)
     {
-        // 1. Pastikan user memiliki akses ke order ini
+        // Pastikan hanya pemilik order yang bisa upload
         if (Auth::id() !== $order->user_id) {
             abort(403);
         }
 
-        // 2. Validasi file (hanya gambar, max 2MB)
+        // Validasi file (hanya gambar, max 2MB)
         $request->validate([
             'proof' => 'required|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
-        // 3. Simpan file ke storage/app/public/proofs
+        // Simpan file ke storage/app/public/proofs
         $path = $request->file('proof')->store('proofs', 'public');
 
-        // 4. Update order dengan path file dan waktu upload
+        // Update order dengan path file dan waktu upload
         $order->update([
             'payment_proof' => $path,
             'payment_proof_uploaded_at' => now(),
         ]);
 
-        // 5. Redirect kembali dengan pesan sukses
+        // Redirect kembali dengan pesan sukses
         return redirect()->route('payment.show', $order)
                          ->with('success', 'Bukti pembayaran berhasil diupload! Tunggu verifikasi admin.');
+    }
+
+    // Batalkan pesanan (karena waktu habis atau alasan lain)
+    public function cancel(Order $order)
+    {
+        // Pastikan hanya pemilik order yang bisa membatalkan
+        if (Auth::id() !== $order->user_id) {
+            abort(403);
+        }
+
+        // Hanya bisa batalkan jika masih menunggu pembayaran
+        if ($order->status !== 'menunggu_pembayaran') {
+            return redirect()->route('profile.show')
+                             ->with('error', 'Pesanan ini tidak bisa dibatalkan.');
+        }
+
+        // Ubah status menjadi 'dibatalkan'
+        $order->update(['status' => 'dibatalkan']);
+
+        return redirect()->route('profile.show')
+                         ->with('error', 'Pembayaran dibatalkan. Silakan buat pesanan baru jika masih ingin membeli.');
     }
 }

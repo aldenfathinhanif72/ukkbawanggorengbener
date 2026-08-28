@@ -23,5 +23,8 @@ class DashboardController extends Controller
             ->get();
 
         return view('admin.dashboard', compact('totalSales', 'newOrders', 'criticalStock', 'recentOrders'));
+            $outOfStockCount = Product::where('stock', 0)->count();
+
+        return view('admin.dashboard', compact('totalSales', 'newOrders', 'criticalStock', 'recentOrders', 'outOfStockCount'));
     }
 }

@@ -8,10 +8,10 @@
         <h2 class="text-xl font-bold text-gray-800">Selesaikan Pembayaran</h2>
         <p class="text-sm text-gray-500 mt-1 mb-4">Pindai kode QRIS di bawah ini dengan aplikasi perbankan atau dompet digital Anda.</p>
 
-        <!-- Timer -->
+        <!-- Timer Berjalan -->
         <div class="inline-flex items-center gap-2 bg-red-50 text-red-500 px-4 py-1.5 rounded-full text-sm font-medium mb-6">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            14:59
+            <span id="timer">14:59</span>
         </div>
 
         <!-- Kotak QRIS -->
@@ -28,12 +28,13 @@
 
         <!-- Notifikasi -->
         @if(session('success'))
-            <div class="mb-4 p-3 bg-green-100 border border-green-400 text-green-700 rounded text-sm text-left">
-                {{ session('success') }}
-            </div>
+            <div class="mb-4 p-3 bg-green-100 border border-green-400 text-green-700 rounded text-sm text-left">{{ session('success') }}</div>
+        @endif
+        @if(session('error'))
+            <div class="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded text-sm text-left">{{ session('error') }}</div>
         @endif
 
-        <!-- Form Upload Bukti Pembayaran -->
+        <!-- Form Upload Bukti -->
         <div class="border-t pt-6 mt-6">
             <h4 class="text-sm font-semibold text-gray-700 mb-3">Upload Bukti Pembayaran</h4>
             <form action="{{ route('payment.upload', $order) }}" method="POST" enctype="multipart/form-data" class="space-y-3">
@@ -43,28 +44,36 @@
                     @error('proof')
                         <p class="text-red-500 text-xs">{{ $message }}</p>
                     @enderror
-                    <button type="submit" class="bg-purple-100 hover:bg-purple-200 text-purple-700 font-semibold py-2 px-4 rounded-lg transition">
-                        Upload Bukti
-                    </button>
+                    <button type="submit" class="bg-purple-100 hover:bg-purple-200 text-purple-700 font-semibold py-2 px-4 rounded-lg transition">Upload Bukti</button>
                 </div>
             </form>
         </div>
 
-        <!-- Tombol "Saya Sudah Bayar" (Konfirmasi langsung) -->
+        <!-- Tombol Konfirmasi -->
         <div class="mt-4">
-            <form action="{{ route('payment.confirm', $order) }}" method="POST">
-                @csrf
-                <button type="submit" class="w-full bg-purple-700 hover:bg-purple-800 text-white font-semibold py-3 rounded-lg transition flex justify-center items-center gap-2 mb-3">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                    Saya Sudah Bayar
+            @if($order->payment_proof)
+                <form action="{{ route('payment.confirm', $order) }}" method="POST">
+                    @csrf
+                    <button type="submit" class="w-full bg-purple-700 hover:bg-purple-800 text-white font-semibold py-3 rounded-lg transition flex justify-center items-center gap-2 mb-3">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        Saya Sudah Bayar
+                    </button>
+                </form>
+            @else
+                <button type="button" disabled class="w-full bg-gray-300 text-gray-500 font-semibold py-3 rounded-lg transition flex justify-center items-center gap-2 mb-3 cursor-not-allowed">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    Upload Bukti Terlebih Dahulu
                 </button>
-            </form>
+            @endif
         </div>
 
-        <a href="{{ route('home') }}" class="block w-full bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 font-medium py-3 rounded-lg transition">
-            Kembali ke Beranda
-        </a>
+        <a href="{{ route('home') }}" class="block w-full bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 font-medium py-3 rounded-lg transition">Kembali ke Beranda</a>
     </div>
+
+    <!-- Form Tersembunyi untuk pembatalan otomatis -->
+    <form id="cancel-form" action="{{ route('payment.cancel', $order) }}" method="POST" style="display:none;">
+        @csrf
+    </form>
 
     <!-- Kartu Cara Membayar -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 max-w-xl mx-auto mt-6 text-left">
@@ -83,7 +92,7 @@
         </ul>
     </div>
 
-    <!-- Jika sudah ada bukti terupload, tampilkan preview -->
+    <!-- Preview Bukti -->
     @if($order->payment_proof)
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 max-w-xl mx-auto mt-6">
         <h4 class="font-semibold text-gray-800 mb-2">Bukti Pembayaran Anda</h4>
@@ -92,4 +101,28 @@
     </div>
     @endif
 </div>
+
+<script>
+    // Waktu tersisa dalam detik (dari server, sudah dibulatkan)
+    let remainingSeconds = Math.floor({{ $remainingSeconds }});
+    const timerElement = document.getElementById('timer');
+
+    function formatTime(seconds) {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    const interval = setInterval(() => {
+        if (remainingSeconds <= 0) {
+            clearInterval(interval);
+            timerElement.textContent = "00:00";
+            // Kirim form pembatalan otomatis
+            document.getElementById('cancel-form').submit();
+        } else {
+            timerElement.textContent = formatTime(remainingSeconds);
+            remainingSeconds--;
+        }
+    }, 1000);
+</script>
 @endsection
