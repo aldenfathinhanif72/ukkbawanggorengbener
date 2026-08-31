@@ -12,6 +12,25 @@ class PaymentController extends Controller
     // Membatalkan pesanan yang sudah melewati batas waktu (dipanggil oleh scheduler/cron)
     public function cancelExpiredOrders()
     {
+    // Validasi akses
+    if (Auth::id() !== $order->user_id && !Auth::user()->isAdmin()) {
+        abort(403);
+    }
+
+    // Hanya bisa membatalkan jika masih menunggu pembayaran
+    if ($order->status !== 'menunggu_pembayaran') {
+        return redirect()->back()->with('error', 'Pesanan ini tidak bisa dibatalkan.');
+    }
+
+    // Kembalikan stok
+    $this->restoreStock($order);
+
+    // Ubah status menjadi 'dibatalkan'
+    $order->update(['status' => 'dibatalkan']);
+
+    return redirect()->route('profile.show')
+                     ->with('success', 'Pesanan berhasil dibatalkan. Stok produk telah dikembalikan.');
+
         $expiredOrders = Order::where('status', 'menunggu_pembayaran')
                               ->where('created_at', '<=', now()->subMinutes(15))
                               ->get();
@@ -85,6 +104,12 @@ class PaymentController extends Controller
                          ->with('success', 'Pembayaran berhasil dikonfirmasi! Pesanan sedang diproses.');
     }
 
+private function restoreStock(Order $order)
+{
+    foreach ($order->items as $item) {
+        $item->product->increment('stock', $item->quantity);
+    }
+}
     // Upload bukti pembayaran
     public function uploadProof(Request $request, Order $order)
     {
@@ -115,6 +140,65 @@ class PaymentController extends Controller
     // Batalkan pesanan (karena waktu habis atau alasan lain)
     public function cancel(Order $order)
     {
+    // Validasi akses
+    if (Auth::id() !== $order->user_id) {
+        abort(403);
+    }
+
+    // Jika status bukan menunggu pembayaran
+    if ($order->status !== 'menunggu_pembayaran') {
+        return redirect()->route('profile.show')->with('info', 'Pesanan ini sudah diproses, dibatalkan, atau selesai.');
+    }
+
+    // Cek deadline (15 menit)
+    if ($order->created_at->addMinutes(15)->isPast()) {
+        // Kembalikan stok
+        $this->restoreStock($order);
+
+        // Batalkan pesanan
+        $order->update(['status' => 'dibatalkan']);
+
+        return redirect()->route('profile.show')
+                         ->with('error', 'Pesanan dibatalkan karena waktu pembayaran habis. Stok telah dikembalikan.');
+    }
+
+    // Hitung sisa waktu
+    $deadline = $order->created_at->addMinutes(15);
+    $remainingSeconds = max(0, (int) now()->diffInSeconds($deadline, false));
+
+    return view('payment', compact('order', 'deadline', 'remainingSeconds'));
+
+            $expiredOrders = Order::where('status', 'menunggu_pembayaran')
+                          ->where('created_at', '<=', now()->subMinutes(15))
+                          ->get();
+
+    foreach ($expiredOrders as $order) {
+        // Kembalikan stok
+        $this->restoreStock($order);
+
+        // Ubah status
+        $order->update(['status' => 'dibatalkan']);
+    }
+    if (Auth::id() !== $order->user_id) {
+        abort(403);
+    }
+
+    if ($order->status !== 'menunggu_pembayaran') {
+        return redirect()->route('profile.show')->with('error', 'Pesanan ini tidak bisa dibatalkan.');
+    }
+
+    // Kembalikan stok produk
+    foreach ($order->items as $item) {
+        $item->product->increment('stock', $item->quantity);
+    }
+
+    $order->update(['status' => 'dibatalkan']);
+
+    return redirect()->route('profile.show')
+                     ->with('success', 'Pesanan berhasil dibatalkan. Stok produk telah dikembalikan.');
+
+    return response()->json(['message' => count($expiredOrders) . ' pesanan dibatalkan']);
+
         // Pastikan hanya pemilik order yang bisa membatalkan
         if (Auth::id() !== $order->user_id) {
             abort(403);

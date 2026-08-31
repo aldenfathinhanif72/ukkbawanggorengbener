@@ -73,10 +73,18 @@
                                     <td class="px-4 py-3 text-sm">
                                         @if($order->status === 'menunggu_pembayaran')
                                             @if($order->created_at->addMinutes(15)->isFuture())
-                                                <a href="{{ route('payment.show', $order) }}" 
-                                                   class="inline-block bg-purple-700 hover:bg-purple-800 text-white font-medium py-1.5 px-3 rounded-lg text-xs transition">
-                                                    Bayar Sekarang
-                                                </a>
+                                                <div class="flex gap-2">
+                                                    <a href="{{ route('payment.show', $order) }}" 
+                                                       class="inline-block bg-purple-700 hover:bg-purple-800 text-white font-medium py-1.5 px-3 rounded-lg text-xs transition">
+                                                        Bayar Sekarang
+                                                    </a>
+                                                    <form action="{{ route('payment.cancel', $order) }}" method="POST" class="inline">
+                                                        @csrf
+                                                        <button type="submit" class="inline-block bg-red-50 hover:bg-red-100 text-red-600 font-medium py-1.5 px-3 rounded-lg text-xs transition">
+                                                            Batalkan
+                                                        </button>
+                                                    </form>
+                                                </div>
                                             @else
                                                 <span class="text-xs text-red-500">Pesanan dibatalkan (waktu habis)</span>
                                             @endif
@@ -88,6 +96,7 @@
                                             <span class="text-xs text-gray-500">Selesai</span>
                                         @elseif($order->status === 'dibatalkan')
                                             <span class="text-xs text-red-500">Dibatalkan</span>
+                                            <a href="{{ route('catalog') }}" class="text-purple-700 hover:underline text-xs ml-2">Buat Pesanan Baru</a>
                                         @else
                                             <span class="text-xs text-gray-500">-</span>
                                         @endif

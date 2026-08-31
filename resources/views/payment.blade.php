@@ -69,6 +69,14 @@
 
         <a href="{{ route('home') }}" class="block w-full bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 font-medium py-3 rounded-lg transition">Kembali ke Beranda</a>
     </div>
+    @if($order->status === 'menunggu_pembayaran')
+    <form action="{{ route('payment.cancel', $order) }}" method="POST" class="mt-3">
+        @csrf
+        <button type="submit" class="w-full bg-red-50 hover:bg-red-100 text-red-600 font-medium py-3 rounded-lg transition">
+            Batalkan Pembayaran
+        </button>
+    </form>
+@endif
 
     <!-- Form Tersembunyi untuk pembatalan otomatis -->
     <form id="cancel-form" action="{{ route('payment.cancel', $order) }}" method="POST" style="display:none;">
